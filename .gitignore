@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Build (PyInstaller)
+build/
+dist/
+*.spec
+
+# Dữ liệu & file xuất ra – không đưa vào Git
+*.xlsx
+*.csv
+output/
+
+# Thông tin nhạy cảm
+.env
+config_local.ini
