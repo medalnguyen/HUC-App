@@ -68,7 +68,7 @@ SAMPLE_ROWS = [                             # Cột index 5 là Status
 # SQL SERVER - Windows Authentication (giống application_final.py)
 # ---------------------------------------------------------------------------
 SQL_SERVER   = r"ChuongNH-XLHH\SQLEXPRESS"  # Tên máy\instance; r"" để dấu \ không bị hiểu là ký tự đặc biệt
-SQL_DATABASE = "ChecksheetStatusDB"         # Database mặc định
+SQL_DATABASE = "LDV"         # Database mặc định
 SQL_DRIVER   = "ODBC Driver 18 for SQL Server"
 
 # Chuỗi kết nối DUY NHẤT cho cả app
@@ -83,8 +83,8 @@ CONN_STR = (
 
 # Nhánh con của "Display Data" trên cây -> câu truy vấn. None = chưa có bảng dữ liệu.
 DATA_SOURCES = {
-    "Checksheet Status": "SELECT * FROM dbo.[Checksheet status];",
-    "Punch List": "SELECT * FROM [PLStatus].[dbo].[PLDetails];",            # [DB].[schema].[bảng] -> đọc DB khác
-    "HandOver Status": "SELECT * FROM [HandOverStatusDB].[dbo].[Handover];",
-    "CTP": "SELECT * FROM [CTP].[dbo].[CTP Status];",
+    "Checksheet Status": "SELECT SystemNo, SysDescription, SubSystemNo, SubSystemDescription, ChecksheetID, Discipline, CheckSheetType, CheckSheetDesc, Phase, TagNo, TagDescription, TotalMhr, AchieveMhr, RemainMhr FROM dbo.vw_CS_status ORDER BY SortSystemNo, SortSubSystemNo, RowLevel, ChecksheetID;",
+    "Punch List": "SELECT [PLNo], [SubSysNo], [Category], [PLStatus], [PLDescription], [CorrectionAction], [Discipline], [Module], [Location], [TagNo], [TagDescription], [Phase], [PackageName], [ActionBy], [TargetDate], [ForecastDate], [ObserveBy], [ObserveDate], [CreateDate], [CompDate], [EngineeringRequire], [MaterialRequire], [MaterialName], [MaterialDate], [VendorRequire], [VendorName], [VendorDate], [ExpectedMhr], [DrawingNo], [OSDUniqueID], [FATPunchNo], [RaiseFormLink] FROM [LDV].[dbo].[PLDetails];",            # [DB].[schema].[bảng] -> đọc DB khác
+    "Certificate": "SELECT SystemNo, [System Description], SubSystemNo, [SubSystem Description], Discipline, [PLTotal A], [PLTotal B], [PLTotal C], [PLClosed A], [PLClosed B], [PLClosed C], [Total CC-ITR], [Completed CC-ITR], [CC-DAC Status], [CC-DAC Date], [CC-CSSC Status], [CC-CSSC Date], [Total PC-ITR], [Completed PC-ITR], [PC-DAC Status], [PC-DAC Date], [RFC Status], [RFC Date], FTPNo, [FTP Description], [FTP Status], [FTP Date], [SHC Status], [SHC Date] FROM dbo.vw_CertificationReport ORDER BY SortSystemNo, SortSubSystemNo, RowLevel, SortDiscipline;",
+    "FTP": "SELECT * FROM [LDV].[dbo].[FTP_status];",
 }

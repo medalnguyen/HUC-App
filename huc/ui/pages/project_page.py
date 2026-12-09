@@ -22,9 +22,10 @@ class ProjectPanel(DatabaseFormPanel):
     ]
 
     DISPLAY_BOX_LABEL = "Display of Project List"
-    LIST_QUERY = None                                  # TODO: "SELECT * FROM dbo.ProjectList;"
-    FILTER_SOURCE = None                               # TODO: "ProjectList"
+    LIST_QUERY = "SELECT * FROM dbo.Project_DB;"               # TODO: "SELECT * FROM dbo.ProjectList;"
+    FILTER_SOURCE = "Project_DB"                               # TODO: "ProjectList"
 
-    RIGHT_BOX_LABEL = "Project Milestones"
-    RIGHT_COLUMNS = ("Milestone", "Planned Date")
-    RIGHT_BUTTONS = ("Add Milestone", "Save Changes")
+    RIGHT_BOX_LABEL = "Table Status Information"
+    INTERFACE = "State 2"
+    RIGHT_QUERY  = "SELECT * FROM dbo.vw_TableStatus ORDER BY [RowCount] DESC;"
+

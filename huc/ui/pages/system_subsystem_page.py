@@ -24,5 +24,6 @@ class SystemSubsystemPanel(DatabaseFormPanel):
     FILTER_SOURCE = "SubsystemList"
 
     RIGHT_BOX_LABEL = "Tag Numbers in Subsystem"
+    INTERFACE = "State 1"
     RIGHT_COLUMNS = ("Subsystem Number", "Tag Number")
     RIGHT_BUTTONS = ("Add Tag", "Save Changes")

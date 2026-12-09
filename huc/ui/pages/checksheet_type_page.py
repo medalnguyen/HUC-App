@@ -20,13 +20,16 @@ class ChecksheetTypePanel(DatabaseFormPanel):
          "choices": ["Mechanical", "Piping", "Electrical", "Instrument", "Telecom", "HVAC", "Structural"]},
         {"label": "Category:", "attr": "cmb_category", "type": "choice",
          "choices": ["ITR-A", "ITR-B"]},
-        {"label": "Path:", "attr": "cmb_path", "type": "FilePickerCtrl"},
+        {"label": "Path:", "attr": "fpk_path", "type": "file",
+         "message": "Chọn file checksheet",
+         "wildcard": "Excel -2003 (*.xls)|*.xls|Excel (*.xlsx)|*.xlsx|PDF (*.pdf)|*.pdf|Tất cả (*.*)|*.*"},
     ]
 
     DISPLAY_BOX_LABEL = "Display of Checksheet Types"
-    LIST_QUERY = "SELECT * FROM dbo.CS_Type;"          # TODO: "SELECT * FROM dbo.ChecksheetType;"
-    FILTER_SOURCE ="CS_Type"                               # TODO: "ChecksheetType"
+    LIST_QUERY = "SELECT * FROM dbo.CS_Type;"   # TODO: "SELECT * FROM dbo.ChecksheetType;"
+    FILTER_SOURCE = "CS_Type"                   # TODO: "ChecksheetType"
 
-    RIGHT_BOX_LABEL = "Tag Numbers of Checksheet Type"
+    RIGHT_BOX_LABEL = "Attributes of Checksheet Type"
+    INTERFACE = "State 1"
     RIGHT_COLUMNS = ("Checksheet Type", "Tag Number")
     RIGHT_BUTTONS = ("Add Item", "Save Changes")

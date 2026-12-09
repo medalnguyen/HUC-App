@@ -9,4 +9,4 @@ Quy tắc Semantic Versioning: MAJOR.MINOR.PATCH
 KHÔNG sửa tay dòng dưới đây - hãy dùng version_manager.py để tăng phiên bản.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

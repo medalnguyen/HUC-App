@@ -50,8 +50,13 @@ class DatabaseFormPanel(wx.Panel):
     FILTER_SOURCE = None                                # Tên bảng/view để lấy danh sách cột cho dropdown "Column"
 
     RIGHT_BOX_LABEL = "Additional Information"          # Tiêu đề khung phải
-    RIGHT_COLUMNS = ("Item", "Status")                  # Các cột của bảng phải (cột "No" tự thêm ở đầu)
-    RIGHT_BUTTONS = ("Add", "Save Changes")             # Nhãn 2 nút -> on_right_add, on_right_save
+    # Kiểu khung phải:
+    #   "State 1": bảng nhập tay  -> cột "No" + RIGHT_COLUMNS, kèm 2 nút RIGHT_BUTTONS
+    #   "State 2": bảng chỉ xem   -> đổ kết quả câu SQL RIGHT_QUERY, không có nút
+    INTERFACE = "State 1"                               # Mặc định -> trang nào không khai báo vẫn chạy (vd. Tag Number)
+    RIGHT_COLUMNS = ("Item", "Status")                  # (State 1) TÊN các cột - phải là tuple/list, KHÔNG phải câu SQL
+    RIGHT_BUTTONS = ("Add", "Save Changes")             # (State 1) Nhãn 2 nút -> on_right_add, on_right_save
+    RIGHT_QUERY = None                                  # (State 2) Câu SELECT đổ vào bảng phải
 
     NO_COL_WIDTH = 40                                   # Độ rộng cố định cột "No" (px)
 
@@ -120,7 +125,8 @@ class DatabaseFormPanel(wx.Panel):
 
     def _make_field(self, parent, field):
         """Tạo 1 control theo khai báo trong FIELDS."""
-        if field['type'] == 'choice':
+        kind = field.get("type", "text")                # Không khai báo type -> mặc định ô chữ
+        if kind == "choice":
             if "source" in field:                       # Lấy danh sách từ DB
                 column, table = field["source"]
                 choices = self._safe_db(db.get_distinct_values, column, table, default=[])
@@ -129,7 +135,27 @@ class DatabaseFormPanel(wx.Panel):
             ctrl = wx.Choice(parent, choices=choices)
             ctrl.SetMinSize((80, -1))
             return ctrl
-        return wx.TextCtrl(parent)                      # Mặc định: ô gõ chữ
+        if kind == "text":
+            return wx.TextCtrl(parent)                  # Ô gõ chữ
+        if kind == "file":
+            ctrl = wx.FilePickerCtrl(
+                parent,                                 # parent (tham số của hàm), KHÔNG phải panel
+                message=field.get("message", "Chọn file"),
+                wildcard=field.get("wildcard", "Tất cả (*.*)|*.*"),
+                style=wx.FLP_OPEN | wx.FLP_FILE_MUST_EXIST | wx.FLP_USE_TEXTCTRL,
+            )
+            ctrl.Bind(wx.EVT_FILEPICKER_CHANGED, self.on_file_changed)   # Gắn sự kiện chọn file
+            if ctrl.GetTextCtrl():
+                ctrl.GetTextCtrl().SetEditable(False)   # Chỉ cho chọn bằng nút Browse
+            return ctrl
+        raise ValueError(f"FIELDS: type '{kind}' của ô '{field['label']}' không hợp lệ "
+                         "(chỉ nhận: text / choice / file)")
+
+    def on_file_changed(self, event):
+        """Người dùng vừa chọn file (bằng nút Browse hoặc gõ đường dẫn hợp lệ)."""
+        path = event.GetPath()                          # Đường dẫn đầy đủ, lấy từ chính sự kiện
+        log(type(self).__name__, f"Đã chọn file: {path}")
+        event.Skip()
 
     def _build_display_box(self):
         """Khung hiển thị: thanh lọc + bảng dữ liệu LIST_QUERY."""
@@ -170,23 +196,38 @@ class DatabaseFormPanel(wx.Panel):
         self.right_info = wx.StaticBoxSizer(wx.VERTICAL, self, self.RIGHT_BOX_LABEL)
         self.right_box = self.right_info.GetStaticBox()
         self.right_info.SetMinSize((250, -1))
+        if self.INTERFACE == "State 1":
+            if isinstance(self.RIGHT_COLUMNS, str):     # Lỗi hay gặp: đưa câu SQL vào RIGHT_COLUMNS
+                raise ValueError(f"{type(self).__name__}: RIGHT_COLUMNS phải là tuple tên cột, vd. (\"A\", \"B\"). "
+                                 "Muốn hiện kết quả SQL thì dùng INTERFACE = \"State 2\" và RIGHT_QUERY.")
+            self.right_list = wx.ListCtrl(self.right_box, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+            self.right_list.InsertColumn(0, "No", wx.LIST_FORMAT_CENTER, width=self.NO_COL_WIDTH)
+            for i, col in enumerate(self.RIGHT_COLUMNS, start=1):
+                self.right_list.InsertColumn(i, col)
 
-        self.right_list = wx.ListCtrl(self.right_box, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
-        self.right_list.InsertColumn(0, "No", wx.LIST_FORMAT_CENTER, width=self.NO_COL_WIDTH)
-        for i, col in enumerate(self.RIGHT_COLUMNS, start=1):
-            self.right_list.InsertColumn(i, col)
+            btn_row = wx.BoxSizer(wx.HORIZONTAL)
+            for i, (label, handler) in enumerate(zip(self.RIGHT_BUTTONS, (self.on_right_add, self.on_right_save))):
+                btn = wx.Button(self.right_box, label=label)
+                btn.Bind(wx.EVT_BUTTON, handler)
+                btn_row.Add(btn, 0, wx.RIGHT if i == 0 else 0, 5)
 
-        btn_row = wx.BoxSizer(wx.HORIZONTAL)
-        for i, (label, handler) in enumerate(zip(self.RIGHT_BUTTONS, (self.on_right_add, self.on_right_save))):
-            btn = wx.Button(self.right_box, label=label)
-            btn.Bind(wx.EVT_BUTTON, handler)
-            btn_row.Add(btn, 0, wx.RIGHT if i == 0 else 0, 5)
+            self.right_list.Bind(wx.EVT_SIZE, self._on_right_list_resize)
+            self.right_list.Bind(wx.EVT_LIST_COL_BEGIN_DRAG, self._on_right_col_drag)
 
-        self.right_list.Bind(wx.EVT_SIZE, self._on_right_list_resize)
-        self.right_list.Bind(wx.EVT_LIST_COL_BEGIN_DRAG, self._on_right_col_drag)
-
-        self.right_info.Add(self.right_list, 1, wx.EXPAND | wx.ALL, 5)
-        self.right_info.Add(btn_row, 0, wx.ALIGN_RIGHT | wx.ALL, 5)
+            self.right_info.Add(self.right_list, 1, wx.EXPAND | wx.ALL, 5)
+            self.right_info.Add(btn_row, 0, wx.ALIGN_RIGHT | wx.ALL, 5)
+        elif self.INTERFACE == "State 2":
+            # Dùng self.right_list - KHÔNG dùng self.list_cols (tên đó là bảng bên trái, ghi đè sẽ mất bảng trái)
+            self.right_list = wx.ListCtrl(self.right_box, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+            self.right_list.SetMinSize((150, 100))
+            if self.RIGHT_QUERY:
+                self._load_list(self.right_list, self.RIGHT_QUERY, show_dialog=False)
+            else:
+                log(type(self).__name__, "RIGHT_QUERY = None -> bảng phải để trống")
+            self.right_info.Add(self.right_list, 1, wx.EXPAND | wx.ALL, 5)
+        else:                                           # Gõ sai, vd. "state 2" / "State2"
+            raise ValueError(f"{type(self).__name__}: INTERFACE = {self.INTERFACE!r} không hợp lệ "
+                             "(chỉ nhận \"State 1\" hoặc \"State 2\")")
 
     # ------------------------------------------------------------------
     # ĐỘ RỘNG CỘT BẢNG PHẢI: "No" cố định, các cột còn lại chia đều
@@ -256,6 +297,8 @@ class DatabaseFormPanel(wx.Panel):
         for attr, ctrl in self.inputs.items():
             if isinstance(ctrl, wx.Choice):
                 values[attr] = ctrl.GetStringSelection()
+            elif isinstance(ctrl, wx.FilePickerCtrl):     # FilePickerCtrl KHÔNG có GetValue()
+                values[attr] = ctrl.GetPath()
             else:
                 values[attr] = ctrl.GetValue().strip()
         return values
@@ -281,13 +324,15 @@ class DatabaseFormPanel(wx.Panel):
         self._not_ready("Filter")
 
     def on_load(self, event):
-        """Tải lại bảng hiển thị từ LIST_QUERY (đã dùng được)."""
+        """Tải lại bảng trái từ LIST_QUERY (và bảng phải từ RIGHT_QUERY nếu là State 2)."""
         log(type(self).__name__, "Bấm Load")
         if not self.LIST_QUERY:
             wx.MessageBox(f"Trang {self.TITLE} chưa cấu hình LIST_QUERY.", APP_TITLE)
             return
         with wx.BusyCursor():
             self._load_list(self.list_cols, self.LIST_QUERY, show_dialog=True)
+            if self.INTERFACE == "State 2" and self.RIGHT_QUERY:
+                self._load_list(self.right_list, self.RIGHT_QUERY, show_dialog=True)
 
     def on_right_add(self, event):
         self._not_ready(self.RIGHT_BUTTONS[0])

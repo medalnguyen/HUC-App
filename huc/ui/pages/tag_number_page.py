@@ -25,6 +25,7 @@ class TagNumberPanel(DatabaseFormPanel):
     FILTER_SOURCE = "vw_CS_Overview"
 
     RIGHT_BOX_LABEL = "Additional Information"
+    INTERFACE = "State 1"
     RIGHT_COLUMNS = ("Discipline", "Checksheet Type")
     RIGHT_BUTTONS = ("Add CS Type", "Save Changes")
 
