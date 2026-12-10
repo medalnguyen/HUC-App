@@ -34,6 +34,36 @@ def query_sql_server(query, params=None):
     return columns, rows
 
 
+# Câu SQL cho Dashboard: chỉ lấy đúng các cột cần, phần tính toán nằm ở huc/dashboard_data.py
+DASHBOARD_QUERIES = {
+    "plan": "SELECT SubSystem, RFC, CSSC FROM dbo.[Plan];",
+    "itr": ("SELECT SubSystemNo, Discipline, Phase, TagStatus, AcceptedDate "
+            "FROM dbo.vw_CS_status WHERE ChecksheetID IS NOT NULL;"),              # Bỏ dòng tiêu đề System/SubSystem
+    "punch": "SELECT Category, PLStatus, Discipline FROM dbo.PLDetails;",
+    "ftp": "SELECT CTPStatus FROM dbo.FTP_status;",
+    "cert": ("SELECT SystemNo, SubSystemNo, Discipline, [CC-CSSC Status], [RFC Status], [SHC Status] "
+             "FROM dbo.vw_CertificationReport;"),
+}
+
+
+def get_dashboard_raw():
+    """Chạy 5 câu SQL của Dashboard trên CÙNG 1 kết nối.
+
+    Trả về {khóa: [ {tên cột: giá trị}, ... ]}. Lỗi ở bất kỳ câu nào -> ném DBError
+    (dừng ngay, không phải chờ timeout 5 lần nếu server không chạy).
+    """
+    result = {}
+    with closing(get_connection()) as conn:
+        cursor = conn.cursor()
+        for key, sql in DASHBOARD_QUERIES.items():
+            log("db.get_dashboard_raw", f"[{key}] {sql}")
+            cursor.execute(sql)
+            columns = [col[0] for col in cursor.description]
+            result[key] = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            log("db.get_dashboard_raw", f"[{key}] nhận {len(result[key])} dòng")
+    return result
+
+
 def get_view_columns(view_name="vw_CS_Overview"):
     """Lấy danh sách tên cột của một view/bảng thành list.
 

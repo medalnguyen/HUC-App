@@ -65,6 +65,44 @@ SAMPLE_ROWS = [                             # Cột index 5 là Status
 ]
 
 # ---------------------------------------------------------------------------
+# DASHBOARD - màu và số liệu minh họa (sau này thay bằng dữ liệu SQL)
+# ---------------------------------------------------------------------------
+# Mỗi thẻ KPI có 1 màu riêng để dễ phân biệt; các màu đều đủ tương phản trên nền trắng.
+DASH_COLORS = {
+    "Overall ITR": "#145DA0",               # Xanh dương đậm (cùng màu thanh điều hướng)
+    "CSSC": "#2E7D32",                      # Xanh lá - đã bàn giao
+    "RFC": "#0E7C86",                       # Xanh ngọc - đã bàn giao
+    "FTP": "#B35C00",                       # Cam đậm - đang xử lý
+    "SHC": "#6A4C93",                       # Tím - chưa bắt đầu / bước cuối
+}
+DASH_CC_COLOR = "#145DA0"                   # Thanh CC-ITR
+DASH_PC_COLOR = "#0E7C86"                   # Thanh PC-ITR
+DASH_PUNCH_COLOR = "#D9822B"                # Phần punch còn Open
+DASH_PLAN_COLOR = "#8A96A3"                 # Đường kế hoạch S-curve (nét đứt)
+DASH_ACTUAL_COLOR = "#145DA0"               # Đường thực tế S-curve
+DASH_TODAY_COLOR = "#B35C00"                # Vạch "Hôm nay"
+DASH_TRACK_COLOR = "#E4E9EE"                # Nền xám của thanh
+DASH_TEXT_COLOR = "#1B2733"                 # Chữ chính
+DASH_SUBTEXT_COLOR = "#55636F"              # Chữ phụ
+
+# Số liệu minh họa: (tên, đã xong, tổng)
+DASHBOARD_SAMPLE = {
+    "kpi": [("Overall ITR", 205, 400), ("CSSC", 3, 5), ("RFC", 2, 5), ("FTP", 2, 5), ("SHC", 1, 5)],
+    "cc_itr": [("Electrical", 48, 60), ("Instrument", 30, 60), ("Mechanical", 12, 40),
+               ("Piping", 50, 50), ("Telecom", 5, 35)],
+    "pc_itr": [("Electrical", 20, 40), ("Instrument", 10, 40), ("Mechanical", 0, 25),
+               ("Piping", 30, 30), ("Telecom", 0, 20)],
+    # S-curve: % lũy kế theo tuần; actual ngắn hơn plan = các tuần chưa tới
+    "scurve_labels": [f"W{i}" for i in range(1, 13)],
+    "scurve_plan": [2, 5, 10, 18, 28, 40, 53, 65, 76, 85, 93, 100],
+    "scurve_actual": [1, 4, 8, 15, 24, 33, 43, 51],
+    # Punch list: (tên, số Open, Total)
+    "punch_category": [("Cat A", 6, 18), ("Cat B", 14, 40), ("Cat C", 9, 22)],
+    "punch_discipline": [("Electrical", 9, 24), ("Instrument", 7, 15), ("Mechanical", 5, 18),
+                         ("Piping", 6, 14), ("Telecom", 2, 9)],
+}
+
+# ---------------------------------------------------------------------------
 # SQL SERVER - Windows Authentication (giống application_final.py)
 # ---------------------------------------------------------------------------
 SQL_SERVER   = r"ChuongNH-XLHH\SQLEXPRESS"  # Tên máy\instance; r"" để dấu \ không bị hiểu là ký tự đặc biệt
@@ -83,8 +121,8 @@ CONN_STR = (
 
 # Nhánh con của "Display Data" trên cây -> câu truy vấn. None = chưa có bảng dữ liệu.
 DATA_SOURCES = {
-    "Checksheet Status": "SELECT SystemNo, SysDescription, SubSystemNo, SubSystemDescription, ChecksheetID, Discipline, CheckSheetType, CheckSheetDesc, Phase, TagNo, TagDescription, TotalMhr, AchieveMhr, RemainMhr FROM dbo.vw_CS_status ORDER BY SortSystemNo, SortSubSystemNo, RowLevel, ChecksheetID;",
+    "Checksheet Status": "SELECT RowLevel, SystemNo, SysDescription, SubSystemNo, SubSystemDescription, ChecksheetID, Discipline, CheckSheetType, CheckSheetDesc, Phase, TagNo, TagDescription, TotalMhr, AchieveMhr, RemainMhr FROM dbo.vw_CS_status ORDER BY SortSystemNo, SortSubSystemNo, RowLevel, ChecksheetID;",
     "Punch List": "SELECT [PLNo], [SubSysNo], [Category], [PLStatus], [PLDescription], [CorrectionAction], [Discipline], [Module], [Location], [TagNo], [TagDescription], [Phase], [PackageName], [ActionBy], [TargetDate], [ForecastDate], [ObserveBy], [ObserveDate], [CreateDate], [CompDate], [EngineeringRequire], [MaterialRequire], [MaterialName], [MaterialDate], [VendorRequire], [VendorName], [VendorDate], [ExpectedMhr], [DrawingNo], [OSDUniqueID], [FATPunchNo], [RaiseFormLink] FROM [LDV].[dbo].[PLDetails];",            # [DB].[schema].[bảng] -> đọc DB khác
-    "Certificate": "SELECT SystemNo, [System Description], SubSystemNo, [SubSystem Description], Discipline, [PLTotal A], [PLTotal B], [PLTotal C], [PLClosed A], [PLClosed B], [PLClosed C], [Total CC-ITR], [Completed CC-ITR], [CC-DAC Status], [CC-DAC Date], [CC-CSSC Status], [CC-CSSC Date], [Total PC-ITR], [Completed PC-ITR], [PC-DAC Status], [PC-DAC Date], [RFC Status], [RFC Date], FTPNo, [FTP Description], [FTP Status], [FTP Date], [SHC Status], [SHC Date] FROM dbo.vw_CertificationReport ORDER BY SortSystemNo, SortSubSystemNo, RowLevel, SortDiscipline;",
+    "Certificate": "SELECT RowLevel, SystemNo, [System Description], SubSystemNo, [SubSystem Description], Discipline, [PLTotal A], [PLTotal B], [PLTotal C], [PLClosed A], [PLClosed B], [PLClosed C], [Total CC-ITR], [Completed CC-ITR], [CC-DAC Status], [CC-DAC Date], [CC-CSSC Status], [CC-CSSC Date], [Total PC-ITR], [Completed PC-ITR], [PC-DAC Status], [PC-DAC Date], [RFC Status], [RFC Date], FTPNo, [FTP Description], [FTP Status], [FTP Date], [SHC Status], [SHC Date] FROM dbo.vw_CertificationReport ORDER BY SortSystemNo, SortSubSystemNo, RowLevel, SortDiscipline;",
     "FTP": "SELECT * FROM [LDV].[dbo].[FTP_status];",
 }
