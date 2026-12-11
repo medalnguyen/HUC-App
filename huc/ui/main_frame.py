@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
 """Cửa sổ Làm việc: Menu bar + Header + Navigation + Simplebook chứa các trang."""
 
-import os
-
 import wx
 
-from huc.config import (APP_TITLE, ICON_TITLE, PAGE_DASHBOARD, PAGE_DISPLAY_DATA,
+from huc import config
+from huc.config import (APP_TITLE, PAGE_DASHBOARD, PAGE_DISPLAY_DATA,
                         PAGE_TAG_DATABASE, PAGE_PROJECT_DATABASE,
                         PAGE_SYSTEM_SUBSYSTEM_LIST_DATABASE, PAGE_CHECKSHEET_TYPE_DATABASE)
 from huc.version import __version__
 from huc.logger import log
-from huc.utils import load_changelog
+from huc.utils import load_changelog, load_icon
 from huc.ui.header_panel import HeaderPanel
+from huc.ui.settings_dialog import SettingsDialog
 from huc.ui.navigation_panel import NavigationPanel
 from huc.ui.pages import (ProjectPanel, SystemSubsystemPanel, ChecksheetTypePanel,
                           TagNumberPanel, DashboardPanel, DisplayDataPanel)
@@ -21,8 +21,7 @@ class MainFrame(wx.Frame):
     def __init__(self, username):
         log("MainFrame", f"Tạo cửa sổ làm việc cho '{username}'")
         super().__init__(None, title=f"{APP_TITLE} v{__version__} - {username}", size=(1200, 750))
-        if os.path.exists(ICON_TITLE):
-            self.SetIcon(wx.Icon(ICON_TITLE, wx.BITMAP_TYPE_ICO))
+        self._apply_window_icon()
 
         self._create_menu_bar()                                  # Menu File / View / Help
         self.CreateStatusBar(2)                                  # 2 ô: thông báo | phiên bản
@@ -31,7 +30,7 @@ class MainFrame(wx.Frame):
         self.SetStatusText(f"Phiên bản {__version__}", 1)
 
         root = wx.Panel(self)                                    # Panel gốc chứa mọi thứ
-        header = HeaderPanel(root)
+        self.header = HeaderPanel(root)
         self.nav = NavigationPanel(root, on_select=self.show_page, on_select_source=self.show_source)  # Truyền 2 callback
 
         # Simplebook giữ các trang, chỉ hiện 1 trang tại một thời điểm
@@ -53,7 +52,7 @@ class MainFrame(wx.Frame):
         body.Add(self.book, 1, wx.EXPAND)
 
         sizer = wx.BoxSizer(wx.VERTICAL)                         # Header trên, thân dưới
-        sizer.Add(header, 0, wx.EXPAND)
+        sizer.Add(self.header, 0, wx.EXPAND)
         sizer.Add(body, 1, wx.EXPAND)
         root.SetSizer(sizer)
 
@@ -79,6 +78,10 @@ class MainFrame(wx.Frame):
         item_dash = view_menu.Append(wx.ID_ANY, f"{PAGE_DASHBOARD}\tCtrl+2")
         item_data = view_menu.Append(wx.ID_ANY, f"{PAGE_DISPLAY_DATA}\tCtrl+3")
         view_menu.AppendSeparator()
+
+        settings_menu = wx.Menu()
+        item_settings = settings_menu.Append(wx.ID_ANY, "&Configuration...\tCtrl+Alt+S")  # Ctrl+4 đã dùng cho Project Interface
+        self.Bind(wx.EVT_MENU, self.on_settings, item_settings)
         # 3 trang mới: Ctrl+4, Ctrl+5, Ctrl+6
         new_pages = (PAGE_PROJECT_DATABASE, PAGE_SYSTEM_SUBSYSTEM_LIST_DATABASE, PAGE_CHECKSHEET_TYPE_DATABASE)
         for key, page in enumerate(new_pages, start=4):
@@ -91,6 +94,7 @@ class MainFrame(wx.Frame):
 
         menubar.Append(file_menu, "&File")
         menubar.Append(view_menu, "&View")
+        menubar.Append(settings_menu, "&Settings")
         menubar.Append(help_menu, "&Help")
         self.SetMenuBar(menubar)
 
@@ -119,6 +123,21 @@ class MainFrame(wx.Frame):
         log("MainFrame.show_source", f"Mở Display Data và tải '{source_name}'")
         self.show_page(PAGE_DISPLAY_DATA)
         self.pages[PAGE_DISPLAY_DATA].load_source(source_name)
+
+    def _apply_window_icon(self):
+        icon = load_icon(config.ICON_TITLE)
+        if icon:
+            self.SetIcon(icon)
+
+    def on_settings(self, event):
+        """Mở cửa sổ Configuration; bấm Lưu -> cập nhật logo/icon ngay, SQL dùng từ lần truy vấn sau."""
+        with SettingsDialog(self) as dlg:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+        self.header.refresh_logos()
+        self._apply_window_icon()
+        self.header.GetParent().Layout()                         # Logo mới có thể khác kích thước -> xếp lại
+        self.SetStatusText(f"Đã lưu cấu hình - SQL: {config.SQL_SERVER} / {config.SQL_DATABASE}")
 
     def on_version_history(self, event):
         """Hiện lịch sử phiên bản đọc từ versions/changelog.json."""

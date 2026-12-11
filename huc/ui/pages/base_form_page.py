@@ -17,6 +17,13 @@
     └─────────────────────────────────────────────────────────────────────────┘
           cột trái : cột phải = 3 : 2
 
+LỌC DỮ LIỆU Ở KHUNG HIỂN THỊ (giống AutoFilter của Excel, xem huc/ui/excel_filter.py):
+    - Bấm tiêu đề cột -> popup Sort A→Z / Z→A, Clear Filter, Search, chọn giá trị -> OK.
+      Cột đang lọc có biểu tượng phễu xanh ở tiêu đề.
+    - Thanh lọc nhanh: chọn Column + gõ chữ + Filter -> giữ các dòng có chứa chữ đó
+      (không phân biệt hoa/thường); ô trống + Filter -> bỏ lọc cột đó.
+    - Load: tải lại dữ liệu từ SQL và xóa mọi bộ lọc.
+
 CÁCH TẠO TRANG MỚI: kế thừa DatabaseFormPanel và chỉ khai báo các thuộc tính
 viết HOA bên dưới (TITLE, FIELDS, LIST_QUERY...). Không cần viết lại bố cục.
 Muốn nút làm việc thật -> ghi đè (override) hàm on_add / on_delete / ... trong trang con.
@@ -27,6 +34,9 @@ import wx
 from huc.config import APP_TITLE, COLOR_BODY
 from huc.logger import log
 from huc import db
+from huc.ui.excel_filter import BLANK, ExcelFilterDialog, get_icon, sort_key
+
+IMG_DROPDOWN, IMG_FILTERED = 0, 1                       # Vị trí icon trong image list của bảng hiển thị
 
 
 class DatabaseFormPanel(wx.Panel):
@@ -164,6 +174,14 @@ class DatabaseFormPanel(wx.Panel):
 
         self.list_cols = wx.ListCtrl(box, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         self.list_cols.SetMinSize((150, 100))
+        images = wx.ImageList(16, 16)                   # Icon ▼ / phễu ở tiêu đề cột
+        images.Add(get_icon("dropdown"))
+        images.Add(get_icon("dropdown_filtered"))
+        self.list_cols.AssignImageList(images, wx.IMAGE_LIST_SMALL)
+        self.list_cols.Bind(wx.EVT_LIST_COL_CLICK, self.on_display_col_click)
+        self.display_columns = []                       # Tên cột của bảng hiển thị
+        self.display_rows = []                          # TẤT CẢ dòng (list chuỗi), kể cả dòng đang bị lọc
+        self.display_filters = {}                       # {chỉ số cột: set giá trị được giữ}
         if self.LIST_QUERY:
             self._load_list(self.list_cols, self.LIST_QUERY, show_dialog=False)
         else:
@@ -174,7 +192,9 @@ class DatabaseFormPanel(wx.Panel):
         self.sta_txt = wx.StaticText(box, label="Column:")
         self.cmb_col_name = wx.Choice(box, choices=column_names)   # Dropdown chọn cột cần lọc
         self.cmb_col_name.SetMinSize((80, -1))
-        self.txt_col_name = wx.TextCtrl(box)                       # Giá trị cần lọc
+        self.txt_col_name = wx.TextCtrl(box, style=wx.TE_PROCESS_ENTER)   # Giá trị cần lọc
+        self.txt_col_name.SetHint("Giá trị cần lọc")
+        self.txt_col_name.Bind(wx.EVT_TEXT_ENTER, self.on_filter)          # Enter = bấm Filter
         btn_filter = wx.Button(box, label="Filter")
         btn_load = wx.Button(box, label="Load")
         btn_filter.Bind(wx.EVT_BUTTON, self.on_filter)
@@ -270,6 +290,8 @@ class DatabaseFormPanel(wx.Panel):
     def _load_list(self, list_ctrl, query, show_dialog=True):
         """Chạy query rồi đổ kết quả (cả tên cột lẫn dữ liệu) vào ListCtrl."""
         list_ctrl.ClearAll()
+        if list_ctrl is self.list_cols:                 # Bảng hiển thị: dữ liệu mới -> bỏ hết bộ lọc cũ
+            self.display_columns, self.display_rows, self.display_filters = [], [], {}
         try:
             columns, rows = db.query_sql_server(query)
         except db.DBError as e:
@@ -280,16 +302,96 @@ class DatabaseFormPanel(wx.Panel):
                 self._db_errors.append(str(e))
             return
 
+        columns = [str(c) for c in columns]
+        rows = [["" if v is None else str(v) for v in row] for row in rows]
         for i, col in enumerate(columns):
             list_ctrl.InsertColumn(i, col, width=150)
-        for row in rows:
-            values = ["" if v is None else str(v) for v in row]
-            idx = list_ctrl.InsertItem(list_ctrl.GetItemCount(), values[0])
-            for c in range(1, len(values)):
-                list_ctrl.SetItem(idx, c, values[c])
+        if list_ctrl is self.list_cols:
+            self.display_columns, self.display_rows = columns, rows
+            self._update_display_headers()
+        self._fill_items(list_ctrl, rows)
         for i in range(len(columns)):
             list_ctrl.SetColumnWidth(i, wx.LIST_AUTOSIZE_USEHEADER)
         log(type(self).__name__, f"Đã đổ {len(rows)} dòng vào ListCtrl")
+
+    @staticmethod
+    def _fill_items(list_ctrl, rows):
+        """Xóa các dòng cũ rồi thêm rows (list các list chuỗi) vào ListCtrl, giữ nguyên cột."""
+        list_ctrl.Freeze()                              # Tạm dừng vẽ lại -> nhanh hơn
+        list_ctrl.DeleteAllItems()
+        for values in rows:
+            idx = list_ctrl.InsertItem(list_ctrl.GetItemCount(), values[0] if values else "", -1)
+            for c in range(1, len(values)):
+                list_ctrl.SetItem(idx, c, values[c])
+        list_ctrl.Thaw()
+
+    # ------------------------------------------------------------------
+    # LỌC BẢNG HIỂN THỊ (kiểu Excel)
+    # ------------------------------------------------------------------
+    def _cell(self, row, col):
+        return row[col] if row[col] != "" else BLANK
+
+    def _passes(self, row, skip_col=None):
+        return all(self._cell(row, c) in allowed
+                   for c, allowed in self.display_filters.items() if c != skip_col)
+
+    def _distinct_values(self, col):
+        """Giá trị của cột col trong các dòng khớp bộ lọc của CÁC CỘT KHÁC (giống Excel)."""
+        return sorted({self._cell(r, col) for r in self.display_rows if self._passes(r, skip_col=col)},
+                      key=sort_key)
+
+    def _update_display_headers(self):
+        """Icon tiêu đề: ▼ khi cột chưa lọc, phễu xanh khi cột đang lọc."""
+        for c in range(len(self.display_columns)):
+            self.list_cols.SetColumnImage(c, IMG_FILTERED if c in self.display_filters else IMG_DROPDOWN)
+
+    def apply_display_filters(self):
+        """Đổ lại bảng hiển thị theo bộ lọc hiện tại (độ rộng cột giữ nguyên)."""
+        shown = [r for r in self.display_rows if self._passes(r)]
+        self._fill_items(self.list_cols, shown)
+        self._update_display_headers()
+        frame = wx.GetTopLevelParent(self)
+        if isinstance(frame, wx.Frame) and frame.GetStatusBar():
+            text = (f"{self.TITLE}: hiển thị {len(shown):,} / {len(self.display_rows):,} dòng"
+                    if self.display_filters else f"{self.TITLE}: {len(shown):,} dòng (không lọc)")
+            frame.SetStatusText(text)
+        return len(shown)
+
+    def on_display_col_click(self, event):
+        """Bấm tiêu đề cột của bảng hiển thị -> mở popup lọc kiểu Excel."""
+        col = event.GetColumn()
+        if col < 0 or col >= len(self.display_columns):
+            event.Skip()
+            return
+        values = self._distinct_values(col)
+        checked = self.display_filters.get(col, set(values))
+
+        lc = self.list_cols                             # Popup mở ngay dưới mép trái của cột
+        x = sum(lc.GetColumnWidth(c) for c in range(col)) - lc.GetScrollPos(wx.HORIZONTAL)
+        _, mouse_y = wx.GetMousePosition()
+        pos = (lc.ClientToScreen((max(x, 0), 0))[0], mouse_y + 12)
+
+        dlg = ExcelFilterDialog(self, values, checked, pos, col in self.display_filters)
+        try:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            name = self.display_columns[col]
+            with wx.BusyCursor():
+                if dlg.sort_order:
+                    blanks = [r for r in self.display_rows if r[col] == ""]   # Ô trống luôn ở cuối
+                    vals = sorted((r for r in self.display_rows if r[col] != ""),
+                                  key=lambda r: sort_key(r[col]), reverse=(dlg.sort_order == "desc"))
+                    self.display_rows = vals + blanks
+                    log(type(self).__name__, f"Sắp xếp cột '{name}' {dlg.sort_order}")
+                elif dlg.checked >= set(values):        # Chọn hết -> bỏ lọc cột này
+                    self.display_filters.pop(col, None)
+                    log(type(self).__name__, f"Bỏ lọc cột '{name}'")
+                else:
+                    self.display_filters[col] = set(dlg.checked)
+                    log(type(self).__name__, f"Lọc cột '{name}': {len(dlg.checked)}/{len(values)} giá trị")
+                self.apply_display_filters()
+        finally:
+            dlg.Destroy()
 
     def get_form_values(self):
         """Đọc toàn bộ ô nhập -> dict {attr: giá trị}. Dùng khi viết on_add / on_modify."""
@@ -321,10 +423,34 @@ class DatabaseFormPanel(wx.Panel):
         self._not_ready(self.INPUT_BUTTONS[2])
 
     def on_filter(self, event):
-        self._not_ready("Filter")
+        """Lọc nhanh: giữ các dòng mà cột đã chọn CHỨA chữ đã gõ. Ô trống -> bỏ lọc cột đó."""
+        name = self.cmb_col_name.GetStringSelection()
+        text = self.txt_col_name.GetValue().strip()
+        log(type(self).__name__, f"Bấm Filter: cột '{name}', giá trị '{text}'")
+        if not self.display_columns:
+            wx.MessageBox("Bảng hiển thị chưa có dữ liệu. Bấm Load trước.", APP_TITLE)
+            return
+        if not name:
+            wx.MessageBox("Chọn cột cần lọc ở ô Column.", APP_TITLE)
+            return
+        lowered = [c.lower() for c in self.display_columns]
+        if name.lower() not in lowered:
+            wx.MessageBox(f"Bảng hiển thị không có cột '{name}'.", APP_TITLE)
+            return
+        col = lowered.index(name.lower())
+        if text:
+            needle = text.lower()
+            self.display_filters[col] = {self._cell(r, col) for r in self.display_rows
+                                         if needle in r[col].lower()}
+        else:
+            self.display_filters.pop(col, None)
+        with wx.BusyCursor():
+            shown = self.apply_display_filters()
+        if text and shown == 0:
+            wx.MessageBox(f"Không có dòng nào có '{name}' chứa '{text}'.", APP_TITLE)
 
     def on_load(self, event):
-        """Tải lại bảng trái từ LIST_QUERY (và bảng phải từ RIGHT_QUERY nếu là State 2)."""
+        """Tải lại bảng trái từ LIST_QUERY (xóa bộ lọc) và bảng phải từ RIGHT_QUERY nếu là State 2."""
         log(type(self).__name__, "Bấm Load")
         if not self.LIST_QUERY:
             wx.MessageBox(f"Trang {self.TITLE} chưa cấu hình LIST_QUERY.", APP_TITLE)

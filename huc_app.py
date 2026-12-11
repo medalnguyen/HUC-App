@@ -19,6 +19,9 @@ thư mục huc/:
             main_frame.py           <- cửa sổ Làm việc (menu, ghép các phần lại)
             header_panel.py         <- thanh tiêu đề 2 logo
             navigation_panel.py     <- cây điều hướng bên trái
+            excel_filter.py         <- bộ lọc kiểu Excel cho bảng (popup Sort/Filter)
+            excel_export.py         <- xuất bảng ra file Excel có định dạng
+            dashboard_data.py       <- tính số liệu Dashboard từ dữ liệu SQL
             pages/
                 tag_number_page.py  <- trang Tag Number Database
                 dashboard_page.py   <- trang Dashboard

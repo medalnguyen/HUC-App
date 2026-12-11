@@ -15,7 +15,7 @@ Bố cục (theo bản thiết kế trên canvas):
 
 Các biểu đồ tự vẽ bằng wx.GraphicsContext -> KHÔNG cần cài thêm matplotlib.
 
-Nguồn dữ liệu: 5 bảng/view SQL Server (xem huc/dashboard_data.py):
+Nguồn dữ liệu: 5 bảng/view SQL Server (xem huc/ui/dashboard_data.py):
     Plan, vw_CS_status, PLDetails, FTP_status, vw_CertificationReport.
 Nút "Làm mới" đọc lại SQL. Không kết nối được -> hiện DASHBOARD_SAMPLE kèm nhãn cảnh báo.
 """
@@ -28,7 +28,7 @@ from huc import db
 from huc.config import (APP_TITLE, COLOR_BODY, DASH_COLORS, DASH_CC_COLOR, DASH_PC_COLOR,
                         DASH_PUNCH_COLOR, DASH_PLAN_COLOR, DASH_ACTUAL_COLOR, DASH_TODAY_COLOR,
                         DASH_TRACK_COLOR, DASH_TEXT_COLOR, DASH_SUBTEXT_COLOR, DASHBOARD_SAMPLE)
-from huc.dashboard_data import build_dashboard
+from huc.ui.dashboard_data import build_dashboard
 from huc.logger import log
 
 CARD_BG = wx.WHITE
@@ -291,19 +291,19 @@ class DashboardPanel(wx.Panel):
         self.SetBackgroundColour(COLOR_BODY)
 
         # --- Tiêu đề | nhãn nguồn số liệu | giờ cập nhật | nút Làm mới ---
-        title = wx.StaticText(self, label="Dashboard - Tổng quan tiến độ bàn giao")
+        title = wx.StaticText(self, label="Dashboard - Overview of Handover Progress")
         title.SetFont(make_font(14, True))
         title.SetForegroundColour(DASH_TEXT_COLOR)
-        self.lbl_source = wx.StaticText(self, label=" Số liệu minh họa ")
-        self.lbl_source.SetBackgroundColour("#FFF4E0")
-        self.lbl_source.SetForegroundColour("#7A4A00")
+        # self.lbl_source = wx.StaticText(self, label=" Số liệu minh họa ")
+        # self.lbl_source.SetBackgroundColour("#FFF4E0")
+        # self.lbl_source.SetForegroundColour("#7A4A00")
         self.lbl_updated = wx.StaticText(self, label="")
         self.lbl_updated.SetForegroundColour(DASH_SUBTEXT_COLOR)
-        self.btn_refresh = wx.Button(self, label="Làm mới")
+        self.btn_refresh = wx.Button(self, label="Refresh")
         self.btn_refresh.Bind(wx.EVT_BUTTON, lambda e: self.reload(show_error=True))
         head = wx.BoxSizer(wx.HORIZONTAL)
         head.Add(title, 1, wx.ALIGN_CENTER_VERTICAL)
-        head.Add(self.lbl_source, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
+        # head.Add(self.lbl_source, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
         head.Add(self.lbl_updated, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
         head.Add(self.btn_refresh, 0, wx.ALIGN_CENTER_VERTICAL)
 
@@ -371,7 +371,7 @@ class DashboardPanel(wx.Panel):
                               wx.OK | wx.ICON_ERROR, frame)
             return
         self.set_data(data)
-        self.lbl_updated.SetLabel(f"Cập nhật {datetime.now():%H:%M %d/%m/%Y}")
+        self.lbl_updated.SetLabel(f"Update {datetime.now():%H:%M %d/%m/%Y}")
         set_status("Đã tải Dashboard từ SQL Server")
         self.Layout()
 
@@ -388,8 +388,8 @@ class DashboardPanel(wx.Panel):
         self.card_s.set_note(f"{unplanned:,} ITR chưa có ngày kế hoạch" if unplanned else "")
         self.chart_pl_cat.set_rows(data["punch_category"])
         self.chart_pl_disc.set_rows(data["punch_discipline"])
-        self.lbl_source.SetLabel(note)
-        self.lbl_source.Show(is_sample)
+        # self.lbl_source.SetLabel(note)
+        # self.lbl_source.Show(is_sample)
         if is_sample:
             self.lbl_updated.SetLabel("")
         self._update_punch_note()

@@ -17,3 +17,5 @@ output/
 # Thông tin nhạy cảm
 .env
 config_local.ini
+# Cấu hình máy (SQL, mật khẩu, logo) do Settings ghi ra
+settings.json

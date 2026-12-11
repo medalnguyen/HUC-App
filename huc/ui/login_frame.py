@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
 """Cửa sổ Đăng nhập."""
 
-import os
-
 import wx
 
-from huc.config import APP_TITLE, ICON_TITLE, COLOR_HEADER, DEMO_USERS
+from huc import config
+from huc.config import APP_TITLE, COLOR_HEADER, DEMO_USERS
 from huc.version import __version__
 from huc.logger import log
-from huc.utils import load_bitmap
+from huc.utils import load_bitmap, load_icon
 
 
 class LoginFrame(wx.Frame):                                      # wx.Frame = một cửa sổ độc lập
@@ -16,13 +15,14 @@ class LoginFrame(wx.Frame):                                      # wx.Frame = m�
         log("LoginFrame", "Tạo cửa sổ đăng nhập")
         super().__init__(None, title=f"{APP_TITLE} v{__version__} - Đăng nhập", size=(420, 340),  # None = không có cửa sổ cha
                          style=wx.DEFAULT_FRAME_STYLE & ~(wx.RESIZE_BORDER | wx.MAXIMIZE_BOX))  # Bỏ kéo giãn + nút phóng to
-        if os.path.exists(ICON_TITLE):                           # Có icon thì gắn lên thanh tiêu đề
-            self.SetIcon(wx.Icon(ICON_TITLE, wx.BITMAP_TYPE_ICO))
+        icon = load_icon(config.ICON_TITLE)                      # Có icon thì gắn lên thanh tiêu đề
+        if icon:
+            self.SetIcon(icon)
 
         panel = wx.Panel(self)                                   # Tấm nền chứa các control
         panel.SetBackgroundColour(COLOR_HEADER)
 
-        logo = wx.StaticBitmap(panel, bitmap=load_bitmap(ICON_TITLE, 64))  # Logo 64x64
+        logo = wx.StaticBitmap(panel, bitmap=load_bitmap(config.ICON_TITLE, 64))  # Logo 64x64
         title = wx.StaticText(panel, label=APP_TITLE)            # Tên app
         title.SetFont(wx.Font(14, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD))
 

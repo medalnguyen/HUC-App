@@ -10,7 +10,7 @@ from contextlib import closing              # closing(): tự gọi .close() khi
 
 import pyodbc                               # Kết nối SQL Server qua ODBC
 
-from huc.config import CONN_STR, SQL_SERVER, SQL_DATABASE
+from huc import config                      # Đọc config.CONN_STR lúc gọi -> đổi Settings có hiệu lực ngay
 from huc.logger import log
 
 DBError = pyodbc.Error                      # Tên ngắn để module UI bắt lỗi mà không cần import pyodbc
@@ -18,8 +18,8 @@ DBError = pyodbc.Error                      # Tên ngắn để module UI bắt 
 
 def get_connection():
     """Mở kết nối tới SQL Server."""
-    log("db.get_connection", f"Mở kết nối tới {SQL_SERVER} / {SQL_DATABASE}")
-    return pyodbc.connect(CONN_STR, timeout=5)                   # Chờ tối đa 5 giây
+    log("db.get_connection", f"Mở kết nối tới {config.SQL_SERVER} / {config.SQL_DATABASE}")
+    return pyodbc.connect(config.CONN_STR, timeout=5)                   # Chờ tối đa 5 giây
 
 
 def query_sql_server(query, params=None):
@@ -34,7 +34,7 @@ def query_sql_server(query, params=None):
     return columns, rows
 
 
-# Câu SQL cho Dashboard: chỉ lấy đúng các cột cần, phần tính toán nằm ở huc/dashboard_data.py
+# Câu SQL cho Dashboard: chỉ lấy đúng các cột cần, phần tính toán nằm ở huc/ui/dashboard_data.py
 DASHBOARD_QUERIES = {
     "plan": "SELECT SubSystem, RFC, CSSC FROM dbo.[Plan];",
     "itr": ("SELECT SubSystemNo, Discipline, Phase, TagStatus, AcceptedDate "
